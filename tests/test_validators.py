@@ -125,12 +125,24 @@ class TestUnicodeStringValidator(unittest.TestCase):
         self.assertEqual(uv.from_python(us), us)
         self.assertIs(type(uv.from_python(us)), str)
 
-        def test_unicode_empty(self):
-            iv = self.validator()
-            for value in [None, b"", ""]:
-                result = iv.to_python(value)
-                self.assertEqual(result, "")
-                self.assertIsInstance(result, str)
+    def test_unicode_empty(self):
+        iv = self.validator()
+        for value in [None, b"", ""]:
+            result = iv.to_python(value)
+            self.assertEqual(result, "")
+            self.assertIsInstance(result, str)
+
+    def test_unicode_int(self):
+        iv = self.validator()
+        result = iv.to_python(0)
+        self.assertEqual(result, "0")
+        self.assertIsInstance(result, str)
+
+    def test_unicode_bool(self):
+        iv = self.validator()
+        result = iv.to_python(False)
+        self.assertEqual(result, "False")
+        self.assertIsInstance(result, str)
 
 
 class TestIntValidator(unittest.TestCase):

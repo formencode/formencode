@@ -1106,6 +1106,10 @@ class UnicodeString(ByteString):
         True
         >>> UnicodeString(encoding='utf-7').to_python('Ni Ni Ni') == 'Ni Ni Ni'
         True
+        >>> UnicodeString().to_python(0) == '0'
+        True
+        >>> UnicodeString().to_python(False) == 'False'
+        True
 
     """
     encoding = 'utf-8'
@@ -1122,7 +1126,7 @@ class UnicodeString(ByteString):
             self.outputEncoding = self.encoding
 
     def _convert_to_python(self, value, state):
-        if not value:
+        if not value and not isinstance(value, (int, bool)):
             return ''
         if isinstance(value, str):
             return value
