@@ -194,6 +194,40 @@ def test_multiple_chained_validators_errors():
         assert False
 
 
+def test_validate_partial_preserves_nested_error_dict():
+    # Regression test for issue #148: errors merged from a
+    # validate_partial chained validator must keep the same
+    # nested Invalid structure as a direct validation.
+    class Nested(Schema):
+        chained_test = ChainedTest(if_missing=None)
+
+    class PartialFormValidator(validators.FormValidator):
+        validate_partial_form = True
+
+        def validate_partial(self, field_dict, state):
+            Nested().to_python(field_dict, state)
+
+    class PartialSchema(Schema):
+        allow_extra_fields = True
+        chained_validators = [PartialFormValidator()]
+
+    for data in ({'chained_test': {'a': '1', 'a_confirm': '2',
+                                   'b': '3', 'b_confirm': '4'}},
+                 {'chained_test': {}}):
+        with pytest.raises(Invalid) as partial_info:
+            PartialSchema().to_python(data)
+        partial = partial_info.value
+        with pytest.raises(Invalid) as expected_info:
+            Nested().to_python(data)
+        expected = expected_info.value
+        assert set(partial.error_dict) == set(expected.error_dict)
+        for key in expected.error_dict:
+            assert (type(partial.error_dict[key])
+                    is type(expected.error_dict[key]))
+        assert (partial.error_dict['chained_test'].unpack_errors()
+                == expected.error_dict['chained_test'].unpack_errors())
+
+
 def test_SimpleFormValidator_doc():
     """
     Verify SimpleFormValidator preserves the decorated function's docstring.
