@@ -205,7 +205,13 @@ class Schema(FancyValidator):
                 try:
                     validator.validate_partial(value_dict, state)
                 except Invalid as e:
-                    sub_errors = e.unpack_errors()
+                    # Keep the nested Invalid objects from error_dict
+                    # instead of unpack_errors(), which flattens them
+                    # to plain dicts/strings and breaks the structure
+                    # of the resulting error_dict.
+                    sub_errors = e.error_dict
+                    if not isinstance(sub_errors, dict):
+                        sub_errors = e.unpack_errors()
                     if not isinstance(sub_errors, dict):
                         # Can't do anything here
                         continue
@@ -369,6 +375,22 @@ def merge_dicts(d1, d2):
 
 
 def merge_values(v1, v2):
+    if isinstance(v1, Invalid) and isinstance(v2, Invalid):
+        if v1.error_dict and v2.error_dict:
+            merged = merge_dicts(dict(v1.error_dict), v2.error_dict)
+            return Invalid(format_compound_error(merged),
+                           v1.value, v1.state, error_dict=merged)
+        return Invalid('%s\n%s' % (v1.msg, v2.msg), v1.value, v1.state,
+                       error_list=v1.error_list or v2.error_list,
+                       error_dict=v1.error_dict or v2.error_dict)
+    if isinstance(v1, Invalid) and isinstance(v2, str):
+        return Invalid('%s\n%s' % (v1.msg, v2), v1.value, v1.state,
+                       error_list=v1.error_list,
+                       error_dict=v1.error_dict)
+    if isinstance(v1, str) and isinstance(v2, Invalid):
+        return Invalid('%s\n%s' % (v1, v2.msg), v2.value, v2.state,
+                       error_list=v2.error_list,
+                       error_dict=v2.error_dict)
     if isinstance(v1, str) and isinstance(v2, str):
         return v1 + '\n' + v2
     if isinstance(v1, (list, tuple)) and isinstance(v2, (list, tuple)):
